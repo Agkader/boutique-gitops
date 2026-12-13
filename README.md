@@ -52,9 +52,9 @@ L'Application `root` joue le rôle de point d'entrée. Elle détecte les autres 
 
 | Membre | Compte GitHub | Rôle |
 | :--- | :--- | :--- |
-| [Abdoul Ganiyou] | [@Agkader] | Rôle 1 – Plateforme et GitOps |
-| [Mounir] | [@Mounir1919] | Rôle 2 – Application Web |
-| [DJOMATIN-AHO Christian] | [@DJOMATIN-AHO-Christian] | Rôle 3 – API et données |
+| Abdoul Ganiyou | [@Agkader] | Rôle 1 – Plateforme et GitOps |
+| Mounir | [@Mounir1919] | Rôle 2 – Application Web |
+| DJOMATIN-AHO Christian | [@DJOMATIN-AHO-Christian] | Rôle 3 – API et données |
 
 ## 👥 Organisation du travail
 
@@ -341,6 +341,7 @@ Ce projet nous permet de mettre en pratique les principes du DevOps et du GitOps
 L'utilisation d'Argo CD et de GitHub permet de centraliser les configurations, d'automatiser les déploiements et de faciliter le travail collaboratif.
 
 La séparation du projet en trois rôles permet également de mieux organiser les responsabilités et de travailler sur différentes parties d'une même infrastructure.
+Lien du projet : https://github.com/Agkader/boutique-gitops.git
 
 ---
 
