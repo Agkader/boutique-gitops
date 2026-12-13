@@ -48,6 +48,13 @@ Le projet repose sur l'architecture suivante :
 ```
 
 L'Application `root` joue le rôle de point d'entrée. Elle détecte les autres Applications déclarées dans le dossier `argocd/` et permet à Argo CD de gérer leur déploiement.
+## 👥 Membres de l'équipe
+
+| Membre | Compte GitHub | Rôle |
+| :--- | :--- | :--- |
+| [Abdoul Ganiyou] | [@Agkader] | Rôle 1 – Plateforme et GitOps |
+| [Mounir] | [@Mounir1919] | Rôle 2 – Application Web |
+| [DJOMATIN-AHO Christian] | [@DJOMATIN-AHO-Christian] | Rôle 3 – API et données |
 
 ## 👥 Organisation du travail
 
