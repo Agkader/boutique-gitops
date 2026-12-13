@@ -244,6 +244,74 @@ Le fonctionnement général repose sur un cycle simple :
 
 Ce fonctionnement permet de conserver une configuration versionnée, traçable et centralisée.
 
+## 🧩 Problèmes rencontrés et solutions
+
+Tout au long du projet, plusieurs incidents ont été rencontrés et résolus. Cette section documente les plus significatifs, avec la cause et la solution appliquée.
+
+### 1. Le démon Docker inaccessible depuis WSL
+
+**Symptôme** : `k3d cluster create` échouait avec `Cannot connect to the Docker daemon at unix:///var/run/docker.sock`. `k3d` ne pouvait pas créer le cluster, car il s'appuie sur Docker.
+
+**Cause** : l'intégration WSL de Docker Desktop n'était pas active pour la distribution Ubuntu, ou un Docker natif installé dans WSL entrait en conflit avec Docker Desktop.
+
+**Solution** : activation de l'intégration WSL dans Docker Desktop (Settings → Resources → WSL Integration → Ubuntu), puis `wsl --shutdown` dans PowerShell et réouverture du terminal Ubuntu. Vérification avec `docker run --rm hello-world`. Suppression d'un éventuel Docker natif conflictuel (`sudo apt remove docker-ce docker-ce-cli containerd.io`).
+
+### 2. Rate limit Docker Hub (HTTP 429)
+
+**Symptôme** : les Pods restaient en `ErrImagePull` / `ImagePullBackOff`, avec dans les événements `429 Too Many Requests` sur `registry-1.docker.io`.
+
+**Cause** : Docker Hub limite le nombre de pulls anonymes par adresse IP. Les tentatives répétées ont épuisé le quota.
+
+**Solution** : téléchargement des images sur l'hôte (`docker pull ...`), puis import dans le cluster avec `k3d image import <image> -c gitops`. Cette méthode contourne le registre distant et évite le rate limit. Ajout de `imagePullPolicy: IfNotPresent` lorsque pertinent.
+
+### 3. Namespace `boutique` absent au premier sync
+
+**Symptôme** : l'Application `plateforme` restait en `OutOfSync` / `Missing`, avec le message `NetworkPolicy "" not found`. Aucune ressource n'apparaissait dans `boutique`.
+
+**Cause** : Argo CD tentait de créer la NetworkPolicy avant que le namespace `boutique` n'existe. Le sync option `CreateNamespace=true` était bien configuré, mais l'ordre d'application des ressources a provoqué une condition de course. Après 5 tentatives échouées, Argo CD ne réessayait plus automatiquement pour le même commit.
+
+**Solution** : création manuelle du namespace (`kubectl create namespace boutique`), puis réinitialisation de l'opération bloquée (`kubectl patch application plateforme -n argocd --type merge -p '{"status":{"operationState":null}}'`) et déclenchement d'un nouveau sync. L'Application est repassée en `Synced` / `Healthy`.
+
+### 4. NetworkPolicy manquante pour le CronJob compteur
+
+**Symptôme** : le CronJob `compteur` (label `role: client-redis`) ne parvenait pas à joindre Redis (`app: redis`) sur le port 6379. Les Jobs échouaient, et la valeur `passages` restait vide dans Redis.
+
+**Cause** : la NetworkPolicy `refuser-tout-en-entree` bloque tout trafic entrant par défaut. Aucune règle n'autorisait explicitement le compteur à joindre Redis.
+
+**Solution** : ajout d'une NetworkPolicy dédiée dans `plateforme/netpol-compteur.yaml`, autorisant les Pods `role: client-redis` à joindre les Pods `app: redis` sur le port TCP 6379. La règle a été ajoutée via une branche et une Pull Request, puis fusionnée dans `main`. Argo CD l'a appliquée automatiquement.
+
+### 5. Image `nginx-unprivileged` indisponible
+
+**Symptôme** : les Pods `web` restaient en `ImagePullBackOff` sur `nginxinc/nginx-unprivileged:1.28-alpine`, avec des erreurs TLS/timeout lors du `docker pull`.
+
+**Cause** : instabilité réseau vers Docker Hub et erreur d'interopérabilité WSL (`UtilAcceptVsock: accept4 failed 110`), empêchant le téléchargement de l'image.
+
+**Solution** : redémarrage complet de WSL (`wsl --shutdown` dans PowerShell), puis nouvelle tentative de `docker pull` et `k3d image import`. En cas d'échec persistant, utilisation d'une version alternative de l'image, en adaptant le manifeste du Deployment `web`.
+
+### 6. Conflit de ports entre clusters k3d
+
+**Symptôme** : la création du cluster `gitops` échouait ou le port 8080 était déjà occupé.
+
+**Cause** : le cluster `formation` (utilisé lors des TP précédents) occupait déjà le mapping `8080:80@loadbalancer`.
+
+**Solution** : arrêt du cluster précédent avec `k3d cluster stop formation` avant de créer `gitops`, ou suppression si le cluster n'était plus nécessaire (`k3d cluster delete formation`).
+
+### 7. Pull Request non créée après le push
+
+**Symptôme** : la branche `netpol-compteur` était bien poussée sur GitHub, mais aucune Pull Request n'apparaissait dans la liste.
+
+**Cause** : `git push` pousse la branche mais ne crée pas automatiquement de Pull Request. Il faut explicitement l'ouvrir sur GitHub.
+
+**Solution** : création de la PR via le bouton « Compare & pull request » sur GitHub, ou via `gh pr create --base main --head netpol-compteur`. La PR a ensuite été relue et fusionnée par un autre membre de l'équipe.
+
+### Leçons retenues
+
+- **Vérifier l'environnement avant de commencer** : Docker, WSL, k3d et kubectl doivent être fonctionnels avant toute création de cluster.
+- **Pré-télécharger et importer les images** : cela évite les blocages liés au rate limit de Docker Hub en pleine démonstration.
+- **Comprendre l'ordre de synchronisation d'Argo CD** : le namespace cible doit exister avant les ressources qui en dépendent, ou il faut anticiper avec `CreateNamespace=true` et un premier sync contrôlé.
+- **Les NetworkPolicy sont bloquantes par défaut** : toute communication non explicitement autorisée est refusée, y compris entre Pods du même namespace.
+- **Le flux GitOps exige une Pull Request explicite** : un `git push` ne suffit pas, il faut ouvrir la PR et la faire relire.
+
 ## 📌 État d'avancement
 
 | Élément | État |
